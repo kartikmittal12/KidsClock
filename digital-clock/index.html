@@ -2,302 +2,327 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2fa36b">
-<title>Kids Digital Clock</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- "Add to Home Screen" on iPad opens this full screen, without the Safari bars -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kids Clock">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1f3d2e">
+<title>Kids Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
 <style>
+/*
+  Built for an iPad mini 2 (iOS 12 Safari) in landscape, viewed from across a bedroom.
+  Old-Safari rules kept on purpose: no clamp(), no flex "gap", no "inset", no dvh, no aspect-ratio.
+  Everything is sized in rem, and 1rem = 1% of the screen width (so it fills a 1024px-wide iPad).
+*/
+html{font-size:1vw}
+@media (min-aspect-ratio:2/1){html{font-size:2.1vh}}  /* very wide screens: size by height instead */
+@media (orientation:portrait){html{font-size:1.15vw}}
+
 :root{
-  --bg:#bfe8c9; --card:#fff; --digit:#1f7a4e; --accent:#ffb703; --ink:#17324d; --sep:#ffb703;
-  --card-border:#1f7a4e; --font:"Fredoka","Trebuchet MS","Comic Sans MS",system-ui,sans-serif;
+  --bg:#1f3d2e; --card:#f6f1e3; --digit:#1f3d2e; --sec:#c98a1b; --soft:#e9e2cc; --text:#f6f1e3;
 }
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
+*{-webkit-box-sizing:border-box;box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:var(--bg)}
 body{
-  font-family:var(--font); color:var(--ink); background:var(--bg);
-  min-height:100dvh; overflow:hidden; display:flex; align-items:center; justify-content:center;
-  -webkit-tap-highlight-color:transparent; user-select:none; transition:background .6s;
+  font-family:"Fredoka","Avenir Next","Helvetica Neue",Arial,sans-serif; color:var(--text);
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:rgba(0,0,0,0);
+  -webkit-text-size-adjust:100%; overflow:hidden;
+  -webkit-transition:background-color 1.5s; transition:background-color 1.5s;
 }
-.stage{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:clamp(10px,2.5vh,24px); padding:16px; width:100%}
-.theme-name{
-  font-weight:700; font-size:clamp(20px,4.2vw,40px); color:var(--ink);
-  background:rgba(255,255,255,.75); padding:.2em .9em; border-radius:999px; box-shadow:0 4px 0 rgba(0,0,0,.12);
-  display:flex; align-items:center; gap:.4em; text-align:center;
+/* Full-screen frame. Fixed positioning avoids the iOS 100vh toolbar bug. */
+.screen{
+  position:fixed; top:0; right:0; bottom:0; left:0;
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-flex-direction:column; flex-direction:column;
+  -webkit-align-items:center; align-items:center;
+  -webkit-justify-content:center; justify-content:center;
+  z-index:2;
 }
-.clock-wrap{position:relative}
-.clock{
-  position:relative; display:flex; align-items:center; gap:clamp(4px,1.2vw,14px);
-  background:var(--card); border:clamp(5px,1vw,10px) solid var(--card-border);
-  border-radius:clamp(24px,4vw,48px); padding:clamp(14px,3vw,34px) clamp(16px,3.5vw,40px);
-  box-shadow:0 clamp(6px,1.2vw,14px) 0 rgba(0,0,0,.18);
+.scene{position:fixed; top:0; right:0; bottom:0; left:0; z-index:1; pointer-events:none}
+
+.theme{font-size:2.8rem; font-weight:600; letter-spacing:.02em; opacity:.92; margin-bottom:2.6rem}
+.theme .emoji{margin-right:.35em}
+
+.card-wrap{position:relative}
+.card{
+  position:relative; z-index:2;
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-align-items:center; align-items:center;
+  background:var(--card); border-radius:4rem; padding:2.4rem 4rem 2.8rem;
+  box-shadow:0 1.2rem 3rem rgba(0,0,0,.18);
+  -webkit-transition:background-color 1.5s; transition:background-color 1.5s;
 }
-.unit{display:flex; flex-direction:column; align-items:center}
-.digits{
-  font-weight:700; font-size:clamp(56px,15vw,200px); line-height:1; color:var(--digit);
-  font-variant-numeric:tabular-nums; letter-spacing:.02em; min-width:2.1ch; text-align:center;
-}
-.label{font-size:clamp(11px,1.6vw,18px); font-weight:500; opacity:.7; letter-spacing:.08em; text-transform:uppercase}
-.sep{font-weight:700; font-size:clamp(44px,12vw,160px); line-height:1; color:var(--sep); margin-top:-.12em}
-.sec .digits{color:var(--accent)}
-.pop{animation:pop .35s ease-out}
-@keyframes pop{0%{transform:scale(1.18)}100%{transform:scale(1)}}
-.ampm{
-  align-self:center; display:flex; flex-direction:column; gap:6px; margin-left:clamp(4px,1vw,12px);
-}
-.ampm span{
-  font-weight:700; font-size:clamp(16px,3.2vw,40px); padding:.1em .45em; border-radius:12px;
-  color:var(--digit); opacity:.25; border:3px solid transparent;
-}
-.ampm span.on{opacity:1; border-color:var(--digit); background:rgba(255,255,255,.6)}
-.date{
-  font-size:clamp(18px,3.4vw,34px); font-weight:500; background:rgba(255,255,255,.75);
-  padding:.2em .8em; border-radius:16px; text-align:center;
-}
-.status{font-size:clamp(14px,2.2vw,20px); background:rgba(255,255,255,.7); padding:.3em .9em; border-radius:999px}
-.controls{position:fixed; right:12px; bottom:12px; z-index:5; display:flex; gap:8px}
+.time{font-weight:600; color:var(--digit); line-height:1; white-space:nowrap}
+.secs .d{display:inline-block; width:.6em; text-align:center}   /* fixed-width seconds: no wobble every second */
+.big{font-size:19rem}
+.colon{display:inline-block; font-size:15rem; position:relative; top:-1.4rem; margin:0 .3rem; opacity:.35}
+.secs{font-size:12rem; color:var(--sec); margin-left:.4rem}
+.secs .colon{font-size:10rem; top:-.9rem; margin:0 .2rem 0 0; color:var(--digit)}
+.ampm{margin-left:2.4rem; font-size:4rem; font-weight:600; line-height:1.25; color:var(--digit)}
+.ampm div{opacity:.18}
+.ampm div.on{opacity:1}
+
+.date{font-size:3.6rem; font-weight:400; margin-top:2.8rem; opacity:.95}
+.note{font-size:1.7rem; margin-top:1.2rem; opacity:.6; min-height:1em}
+
+/* Tiny, faint controls in the corner */
+.controls{position:fixed; right:14px; bottom:12px; z-index:5}
 .controls button{
-  font:inherit; font-size:22px; width:52px; height:52px; border-radius:50%; border:none; cursor:pointer;
-  background:rgba(255,255,255,.85); box-shadow:0 3px 0 rgba(0,0,0,.15);
+  font:inherit; font-size:20px; width:44px; height:44px; margin-left:8px; border-radius:22px; border:0; padding:0;
+  background:rgba(255,255,255,.18); color:#fff; opacity:.55; cursor:pointer;
 }
-/* Start overlay: browsers only allow sound after a tap */
+
+/* First-tap overlay (iPad only allows sound after a tap) */
 .start{
-  position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
-  background:rgba(0,0,0,.35); backdrop-filter:blur(3px);
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:10; background:rgba(0,0,0,.55);
+  display:-webkit-box; display:-webkit-flex; display:flex;
+  -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center;
 }
 .start button{
-  font:inherit; font-weight:700; font-size:clamp(22px,4vw,36px); padding:.6em 1.4em; border-radius:999px;
-  border:none; background:var(--accent); color:#fff; cursor:pointer; box-shadow:0 6px 0 rgba(0,0,0,.25);
-  text-shadow:0 2px 0 rgba(0,0,0,.2);
+  font:inherit; font-size:3.4rem; font-weight:600; padding:1.4rem 4rem; border-radius:6rem; border:0;
+  background:var(--card); color:var(--digit); cursor:pointer;
 }
-[hidden]{display:none!important}
+.hidden{display:none!important}
 
-/* Floating decorations */
-.deco{position:fixed; inset:0; z-index:1; pointer-events:none; overflow:hidden}
-.deco span{position:absolute; font-size:clamp(34px,6vw,72px); animation:bob 4s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-14px) rotate(6deg)}}
-.mascot{font-size:clamp(48px,9vw,110px); line-height:1; animation:bob 3s ease-in-out infinite}
+.tick{-webkit-animation:tick .3s ease-out; animation:tick .3s ease-out}
+@-webkit-keyframes tick{0%{-webkit-transform:scale(1.08)}100%{-webkit-transform:scale(1)}}
+@keyframes tick{0%{transform:scale(1.08)}100%{transform:scale(1)}}
 
-/* ---------- Theme-specific scenery ---------- */
-/* Piggy puddles: sky, green hills, muddy puddle */
-body.t-piggy::after{
-  content:""; position:fixed; left:0; right:0; bottom:0; height:32vh; z-index:0;
-  background:
-    radial-gradient(ellipse 18% 22% at 72% 78%, #8b5a2b 60%, transparent 62%),
-    radial-gradient(ellipse 60% 70% at 20% 100%, #5cb85c 70%, transparent 71%),
-    radial-gradient(ellipse 70% 80% at 85% 105%, #4cae4c 70%, transparent 71%);
-}
-/* Mouse clubhouse: ears on the clock + polka dots */
-body.t-mouse .clock-wrap::before, body.t-mouse .clock-wrap::after{
-  content:""; position:absolute; top:clamp(-70px,-9vw,-34px); width:clamp(60px,11vw,140px); aspect-ratio:1;
-  background:#111; border-radius:50%; z-index:-1;
-}
-body.t-mouse .clock-wrap::before{left:4%}
-body.t-mouse .clock-wrap::after{right:4%}
-/* Toy box: cloud wallpaper */
-body.t-toys{
-  background:
-    radial-gradient(circle at 20px 22px,#fff 14px,transparent 15px),
-    radial-gradient(circle at 38px 16px,#fff 18px,transparent 19px),
-    radial-gradient(circle at 58px 24px,#fff 13px,transparent 14px),
-    #4fa3e3;
-  background-size:180px 120px;
-}
-/* Melon farm: grass strip + barn red */
-body.t-farm::after{
-  content:""; position:fixed; left:0; right:0; bottom:0; height:18vh; z-index:0;
-  background:repeating-linear-gradient(90deg,#43a047 0 22px,#4caf50 22px 44px);
-  border-top:8px solid #2e7d32;
-}
-/* Ocean: waves */
-body.t-ocean::after{
-  content:""; position:fixed; left:0; right:0; bottom:0; height:22vh; z-index:0;
-  background:radial-gradient(circle at 40px -10px, transparent 38px, #0277bd 40px) 0 0/80px 100%;
-  opacity:.8;
-}
-/* Night: dim the scene a little */
-body.night .stage{filter:brightness(.92)}
+/* ---------- Gentle scenery per theme (pure CSS, light on an old iPad) ---------- */
+.t-jungle .scene{background:
+  radial-gradient(ellipse at 15% 115%, rgba(255,255,255,.07) 0, rgba(255,255,255,.07) 30%, transparent 30.5%),
+  radial-gradient(ellipse at 85% 120%, rgba(255,255,255,.05) 0, rgba(255,255,255,.05) 35%, transparent 35.5%)}
+.t-farm .scene{background:linear-gradient(to top, rgba(67,160,71,.55) 0, rgba(67,160,71,.55) 12%, transparent 12%)}
+.t-piggy .scene{background:
+  radial-gradient(ellipse at 80% 97%, #a1887f 0, #a1887f 5%, transparent 5.3%),
+  radial-gradient(ellipse at 20% 140%, #8bc98b 0, #8bc98b 38%, transparent 38.3%),
+  radial-gradient(ellipse at 90% 145%, #7cbf7c 0, #7cbf7c 40%, transparent 40.3%)}
+.t-mouse .scene{background-image:radial-gradient(rgba(255,255,255,.09) 18%, transparent 19%); background-size:6rem 6rem}
+.t-mouse .card-wrap:before,.t-mouse .card-wrap:after{
+  content:""; position:absolute; top:-7rem; width:13rem; height:13rem; border-radius:50%; background:#141414; z-index:1}
+.t-mouse .card-wrap:before{left:6%}
+.t-mouse .card-wrap:after{right:6%}
+.t-toys .scene{background-image:
+  radial-gradient(circle at 30% 55%, rgba(255,255,255,.35) 0, rgba(255,255,255,.35) 22%, transparent 23%),
+  radial-gradient(circle at 55% 45%, rgba(255,255,255,.35) 0, rgba(255,255,255,.35) 28%, transparent 29%),
+  radial-gradient(circle at 75% 58%, rgba(255,255,255,.35) 0, rgba(255,255,255,.35) 20%, transparent 21%);
+  background-size:34rem 26rem; opacity:.5}
+.t-ocean .scene{background:
+  radial-gradient(ellipse at 50% 140%, rgba(255,255,255,.08) 0, rgba(255,255,255,.08) 45%, transparent 45.3%),
+  radial-gradient(ellipse at 50% 160%, rgba(255,255,255,.07) 0, rgba(255,255,255,.07) 55%, transparent 55.3%)}
+.t-unicorn .scene{background:radial-gradient(ellipse at 50% 135%, rgba(255,255,255,.35) 0, rgba(255,255,255,.35) 40%, transparent 40.3%)}
 
-@media (max-width:560px){ .label{display:none} }
-@media (prefers-reduced-motion:reduce){ .deco span,.mascot,.pop{animation:none} }
+/* ---------- Night (9 PM – 6 AM): dark, dim, calm for a bedroom ---------- */
+.night .scene{display:none}
+.night .card{background:transparent; box-shadow:none}
+.night .time,.night .ampm{color:var(--night)}
+.night .secs{color:var(--night); opacity:.6}
+.night .colon{opacity:.3}
+.night .theme,.night .date{opacity:.45}
+.night .note{opacity:.35}
+.night .controls button{opacity:.25}
+.night.t-mouse .card-wrap:before,.night.t-mouse .card-wrap:after{display:none}
 </style>
 </head>
 <body>
-<div class="deco" id="deco" aria-hidden="true"></div>
+<div class="scene"></div>
 
-<main class="stage">
-  <div class="theme-name"><span id="themeName">Jungle Friends</span></div>
-  <div class="mascot" id="mascot" aria-hidden="true">🦁</div>
+<div class="screen">
+  <div class="theme"><span class="emoji" id="emoji">🦁</span><span id="themeName">Jungle Friends</span></div>
 
-  <div class="clock-wrap">
-    <div class="clock" role="timer" aria-live="off" aria-label="Current time in India">
-      <div class="unit"><div class="digits" id="hh">--</div><div class="label">Hours</div></div>
-      <div class="sep">:</div>
-      <div class="unit"><div class="digits" id="mm">--</div><div class="label">Minutes</div></div>
-      <div class="sep">:</div>
-      <div class="unit sec"><div class="digits" id="ss">--</div><div class="label">Seconds</div></div>
-      <div class="ampm"><span id="am">AM</span><span id="pm">PM</span></div>
+  <div class="card-wrap">
+    <div class="card">
+      <div class="time" aria-label="Current time in India">
+        <span class="big"><span class="d" id="h1">0</span><span class="d" id="h2">0</span></span><span class="colon">:</span><span class="big"><span class="d" id="m1">0</span><span class="d" id="m2">0</span></span><span class="secs"><span class="colon">:</span><span id="secBox"><span class="d" id="s1">0</span><span class="d" id="s2">0</span></span></span>
+      </div>
+      <div class="ampm"><div id="am">AM</div><div id="pm">PM</div></div>
     </div>
   </div>
 
   <div class="date" id="date">&nbsp;</div>
-  <div class="status" id="status">&nbsp;</div>
-</main>
+  <div class="note" id="note">&nbsp;</div>
+</div>
 
 <div class="controls">
-  <button id="soundBtn" title="Sound on/off" aria-label="Sound on or off">🔊</button>
-  <button id="fsBtn" title="Full screen" aria-label="Full screen">⛶</button>
+  <button id="soundBtn" aria-label="Sound on or off">🔊</button><button id="fsBtn" aria-label="Full screen" class="hidden">⛶</button>
 </div>
 
-<div class="start" id="start">
-  <button id="startBtn">▶ Tap to start the clock</button>
-</div>
+<div class="start" id="start"><button id="startBtn">▶&nbsp; Start the clock</button></div>
 
 <script>
-(() => {
-  const TZ = "Asia/Kolkata";
-  const QUIET_FROM = 21;  // 9 PM  -> silent
-  const QUIET_TO   = 6;   // 6 AM  -> sound back on
+(function () {
+  "use strict";
+  var QUIET_FROM = 21;   // 9 PM: sound off, night look
+  var QUIET_TO = 6;      // 6 AM: sound back on, day look
+  var IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;   // India is always UTC+5:30 (no daylight saving)
 
-  // One theme per weekday (0 = Sunday ... 6 = Saturday), picked by the date in India.
-  const THEMES = [
-    { id:"jungle", name:"Jungle Friends", mascot:"🦁",
-      vars:{bg:"linear-gradient(#bfe8c9,#7ccf94)", card:"#fffbe6", digit:"#1f7a4e", accent:"#f4a100", sep:"#f4a100", "card-border":"#1f7a4e", ink:"#143d2b"},
-      deco:["🐘","🦒","🐒","🦓","🌴","🐯","🦜","🌿"] },
-    { id:"farm", name:"Sing-Along Melon Farm", mascot:"🍉",
-      vars:{bg:"linear-gradient(#fff6b3,#ffe066)", card:"#ffffff", digit:"#e53935", accent:"#43a047", sep:"#43a047", "card-border":"#e53935", ink:"#3e2723"},
-      deco:["🚌","🐄","🐑","🐥","🎵","🍉","🌻","🐖"] },
-    { id:"piggy", name:"Muddy Puddle Piggies", mascot:"🐷",
-      vars:{bg:"linear-gradient(#bde3ff 0%,#e6f5ff 70%)", card:"#ffe1ec", digit:"#e0457b", accent:"#ff7aa8", sep:"#7b4a1f", "card-border":"#e0457b", ink:"#4a2b1a"},
-      deco:["🌈","☀️","🥾","☁️","🦖","🐽","🌷","☔"] },
-    { id:"mouse", name:"Mouse Clubhouse", mascot:"🐭",
-      vars:{bg:"radial-gradient(circle,#fff 16%,transparent 17%) 0 0/48px 48px, #e53935", card:"#fff8d6", digit:"#111111", accent:"#e53935", sep:"#ffc400", "card-border":"#111111", ink:"#111"},
-      deco:["🎈","🧤","🎀","⭐","🏠","🎉","🧀","🐶"] },
-    { id:"toys", name:"Toy Box Adventure", mascot:"🤠",
-      vars:{bg:"#4fa3e3", card:"#fff4d6", digit:"#1565c0", accent:"#7cb342", sep:"#e53935", "card-border":"#8d5524", ink:"#1b2b45"},
-      deco:["🚀","🦖","🐴","🧸","🪀","🚗","👽","⭐"] },
-    { id:"ocean", name:"Under the Sea", mascot:"🐳",
-      vars:{bg:"linear-gradient(#80deea,#26a6d1)", card:"#e0f7fa", digit:"#01579b", accent:"#ff7043", sep:"#ff7043", "card-border":"#01579b", ink:"#012f4f"},
-      deco:["🐠","🐙","🦀","🐬","🐢","🐡","🦈","🫧"] },
-    { id:"unicorn", name:"Rainbow Unicorn Land", mascot:"🦄",
-      vars:{bg:"linear-gradient(135deg,#ffd1e8,#e3d4ff,#c9f1ff)", card:"#ffffff", digit:"#8e44ad", accent:"#ff4fa3", sep:"#00b4d8", "card-border":"#ff4fa3", ink:"#4a235a"},
-      deco:["🌈","⭐","🧁","🦋","💖","🌸","✨","🍭"] },
+  // One theme per weekday (0 = Sunday ... 6 = Saturday), using the date in India.
+  // bg = page, card = clock panel, digit = numbers, sec = seconds, text = words on the page, night = digit colour at night
+  var THEMES = [
+    { id: "jungle",  name: "Jungle Friends",        emoji: "🦁", bg: "#1f3d2e", card: "#f6f1e3", digit: "#1f3d2e", sec: "#c98a1b", text: "#f6f1e3", nightBg: "#0a120e", night: "#7fa58d" },
+    { id: "farm",    name: "Melon Patch Sing-Along", emoji: "🍉", bg: "#fbe9a6", card: "#ffffff", digit: "#c62f3b", sec: "#3f9b4a", text: "#5b3a1e", nightBg: "#120c0c", night: "#b5777c" },
+    { id: "piggy",   name: "Muddy Puddle Day",      emoji: "🐷", bg: "#bfe2f6", card: "#fff0f4", digit: "#d64f86", sec: "#8a5a3c", text: "#3d5a6e", nightBg: "#100b10", night: "#b98aa1" },
+    { id: "mouse",   name: "Mouse Clubhouse",       emoji: "🐭", bg: "#b71c1c", card: "#fff6dc", digit: "#141414", sec: "#d32f2f", text: "#fff6dc", nightBg: "#100808", night: "#b07a72" },
+    { id: "toys",    name: "Toy Box Adventure",     emoji: "🤠", bg: "#5aa7e0", card: "#fff7e6", digit: "#1d4f91", sec: "#6b9f2c", text: "#ffffff", nightBg: "#080c14", night: "#7d97c0" },
+    { id: "ocean",   name: "Deep Blue Sea",         emoji: "🐳", bg: "#0f4c75", card: "#eaf6fb", digit: "#0f4c75", sec: "#e8743b", text: "#eaf6fb", nightBg: "#050d14", night: "#6c9cbc" },
+    { id: "unicorn", name: "Rainbow Unicorn",       emoji: "🦄", bg: "#e8dcf7", card: "#ffffff", digit: "#7b4bb3", sec: "#e0569a", text: "#5d3a86", nightBg: "#0e0a14", night: "#a48cc8" }
   ];
+  var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-  const $ = id => document.getElementById(id);
-  const partsFmt = new Intl.DateTimeFormat("en-IN", {
-    timeZone:TZ, hour12:false, weekday:"short", year:"numeric", month:"long", day:"numeric",
-    hour:"2-digit", minute:"2-digit", second:"2-digit"
-  });
-  const dateFmt = new Intl.DateTimeFormat("en-IN", { timeZone:TZ, weekday:"long", day:"numeric", month:"long", year:"numeric" });
-  const DAYS = {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
 
-  function nowIST(){
-    const d = new Date();
-    const p = Object.fromEntries(partsFmt.formatToParts(d).map(x => [x.type, x.value]));
-    return { h24: +p.hour % 24, m: +p.minute, s: +p.second, dow: DAYS[p.weekday], dateText: dateFmt.format(d) };
+  // Preview helpers: ?theme=0..6 (or a theme id) and ?night=1 / ?night=0
+  function param(name) {
+    var m = new RegExp("[?&]" + name + "=([^&]*)").exec(location.search);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  var forcedTheme = null, qt = param("theme");
+  if (qt !== null) {
+    if (/^\d+$/.test(qt)) forcedTheme = (+qt) % 7;
+    else for (var k = 0; k < THEMES.length; k++) if (THEMES[k].id === qt) forcedTheme = k;
+  }
+  var forcedNight = param("night");
+
+  function nowIST() {
+    var d = new Date(Date.now() + IST_OFFSET_MS);   // read with getUTC* = India time on any device
+    return { h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds(),
+             dow: d.getUTCDay(), day: d.getUTCDate(), mon: d.getUTCMonth(), yr: d.getUTCFullYear() };
+  }
+  function isQuiet(h) {
+    if (forcedNight === "1") return true;
+    if (forcedNight === "0") return false;
+    return h >= QUIET_FROM || h < QUIET_TO;
   }
 
-  // Optional preview: ?theme=0..6 (or theme id) to check a theme without waiting for that day.
-  const q = new URLSearchParams(location.search).get("theme");
-  const forced = q == null ? null : (isNaN(q) ? THEMES.findIndex(t => t.id === q) : (+q % 7));
-
-  let currentTheme = -1;
-  function applyTheme(i){
-    if (i === currentTheme) return;
-    currentTheme = i;
-    const t = THEMES[i];
-    for (const [k,v] of Object.entries(t.vars)) document.documentElement.style.setProperty("--"+k, v);
-    document.body.className = document.body.className.replace(/\bt-\S+/g, "").trim() + " t-" + t.id;
+  var shown = { theme: -1, night: null };
+  function paint(themeIdx, night) {
+    if (themeIdx === shown.theme && night === shown.night) return;
+    shown.theme = themeIdx; shown.night = night;
+    var t = THEMES[themeIdx], root = document.documentElement.style;
+    root.setProperty("--bg", night ? t.nightBg : t.bg);
+    root.setProperty("--card", t.card);
+    root.setProperty("--digit", t.digit);
+    root.setProperty("--sec", t.sec);
+    root.setProperty("--text", night ? t.night : t.text);
+    root.setProperty("--night", t.night);
+    document.body.className = "t-" + t.id + (night ? " night" : "");
+    $("emoji").textContent = night ? "🌙" : t.emoji;
     $("themeName").textContent = t.name;
-    $("mascot").textContent = t.mascot;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    meta.content = t.vars["card-border"];
-    // scatter decorations around the edges (keep the middle clear for the clock)
-    const spots = [[4,6],[86,5],[3,42],[90,40],[8,80],[84,78],[45,3],[48,88]];
-    $("deco").innerHTML = t.deco.map((e,k) =>
-      `<span style="left:${spots[k][0]}vw;top:${spots[k][1]}vh;animation-delay:${(k*0.45).toFixed(2)}s">${e}</span>`).join("");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", night ? t.nightBg : t.bg);
   }
 
-  // ---------- Tick-tock sound (generated, no audio files) ----------
-  let ctx = null, soundOn = localStorage.getItem("kc-sound") !== "off";
-  function tick(high){
+  // ---------- Soft tick-tock, generated in the browser (no sound files) ----------
+  var ctx = null;
+  var soundOn = true;
+  try { soundOn = localStorage.getItem("kc-sound") !== "off"; } catch (e) {}
+
+  function unlockAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ctx) { try { ctx = new AC(); } catch (e) { ctx = null; return; } }
+    // iOS 12 needs a sound started inside a tap to unlock audio
+    try {
+      var buf = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(ctx.destination); src.start(0);
+    } catch (e) {}
+    if (ctx.resume) { try { ctx.resume(); } catch (e) {} }
+  }
+  function playTick(isTick) {
     if (!ctx) return;
-    const t0 = ctx.currentTime;
-    const osc = ctx.createOscillator(), gain = ctx.createGain(), filt = ctx.createBiquadFilter();
+    if (ctx.state !== "running" && ctx.resume) { try { ctx.resume(); } catch (e) {} }
+    var t0 = ctx.currentTime + 0.005;
+    var osc = ctx.createOscillator(), filt = ctx.createBiquadFilter(), gain = ctx.createGain();
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(high ? 1500 : 1000, t0);
-    osc.frequency.exponentialRampToValueAtTime(high ? 900 : 600, t0 + 0.05);
-    filt.type = "bandpass"; filt.frequency.value = high ? 1400 : 950; filt.Q.value = 3;
+    osc.frequency.setValueAtTime(isTick ? 1500 : 1000, t0);
+    osc.frequency.exponentialRampToValueAtTime(isTick ? 900 : 600, t0 + 0.05);
+    filt.type = "bandpass"; filt.frequency.value = isTick ? 1400 : 950; filt.Q.value = 3;
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.004);   // slight, soft volume
+    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.004);   // slight, soft
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
-    osc.connect(filt).connect(gain).connect(ctx.destination);
-    osc.start(t0); osc.stop(t0 + 0.08);
+    // connect one at a time: old Safari's connect() does not return the node
+    osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+    osc.start(t0); osc.stop(t0 + 0.09);
   }
-  const isQuiet = h => h >= QUIET_FROM || h < QUIET_TO;
 
-  function updateSoundBtn(){ $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; }
+  // ---------- Clock ----------
+  var last = {};
+  function setDigit(id, ch) { var el = $(id); if (el.textContent !== ch) el.textContent = ch; }
 
-  // ---------- Clock loop, aligned to each real second ----------
-  let last = {};
-  function setText(id, val){
-    const el = $(id);
-    if (el.textContent !== val){
-      el.textContent = val;
-      if (id === "ss"){ el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  function render(withSound) {
+    var n = nowIST();
+    var night = isQuiet(n.h);
+    paint(forcedTheme !== null ? forcedTheme : n.dow, night);
+
+    var hh = pad(n.h % 12 || 12), mm = pad(n.m), ss = pad(n.s);
+    setDigit("h1", hh.charAt(0)); setDigit("h2", hh.charAt(1));
+    setDigit("m1", mm.charAt(0)); setDigit("m2", mm.charAt(1));
+    setDigit("s1", ss.charAt(0)); setDigit("s2", ss.charAt(1));
+    var pm = n.h >= 12;
+    $("am").className = pm ? "" : "on";
+    $("pm").className = pm ? "on" : "";
+
+    var dateText = DAY_NAMES[n.dow] + ", " + n.day + " " + MONTHS[n.mon] + " " + n.yr;
+    if (dateText !== last.date) { $("date").textContent = dateText; last.date = dateText; }
+
+    var note = night ? "Sleepy time · tick-tock is off until 6 AM" : (soundOn ? "" : "Sound is off");
+    if (note !== last.note) { $("note").innerHTML = note || "&nbsp;"; last.note = note; }
+
+    if (n.s !== last.s) {
+      if (!night) {   // small bounce on the seconds, daytime only
+        var box = $("secBox"); box.className = ""; void box.offsetWidth; box.className = "tick";
+      }
+      if (withSound && soundOn && !night) playTick(n.s % 2 === 0);
+      last.s = n.s;
     }
   }
-  function render(playSound){
-    const n = nowIST();
-    applyTheme(forced != null && forced >= 0 ? forced : n.dow);
-    const h12 = n.h24 % 12 || 12;
-    setText("hh", String(h12).padStart(2,"0"));
-    setText("mm", String(n.m).padStart(2,"0"));
-    setText("ss", String(n.s).padStart(2,"0"));
-    const pm = n.h24 >= 12;
-    $("am").classList.toggle("on", !pm);
-    $("pm").classList.toggle("on", pm);
-    if (n.dateText !== last.date){ $("date").textContent = n.dateText; last.date = n.dateText; }
-
-    const quiet = isQuiet(n.h24);
-    document.body.classList.toggle("night", quiet);
-    const status = quiet ? "🌙 Shh… sleepy time. Tick-tock is off (9 PM – 6 AM)"
-                 : soundOn ? (ctx ? "🎵 Tick… tock…" : "Tap ▶ to hear tick-tock")
-                 : "🔇 Sound is off";
-    if (status !== last.status){ $("status").textContent = status; last.status = status; }
-
-    if (playSound && soundOn && !quiet && n.s !== last.s) tick(n.s % 2 === 0);
-    last.s = n.s;
-  }
-  function loop(){
+  function loop() {
     render(true);
-    setTimeout(loop, 1000 - (Date.now() % 1000) + 5);
+    setTimeout(loop, 1000 - (Date.now() % 1000) + 10);   // line up with the real second
   }
 
   // ---------- Controls ----------
-  async function keepAwake(){
-    try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch(e){}
-  }
-  $("startBtn").addEventListener("click", () => {
-    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch(e){ ctx = null; }
-    $("start").hidden = true;
-    keepAwake();
-    last.status = null; render(false);
+  function setSoundIcon() { $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; }
+
+  $("startBtn").addEventListener("click", function () {
+    unlockAudio();
+    $("start").className = "start hidden";
+    if (navigator.wakeLock && navigator.wakeLock.request) { navigator.wakeLock.request("screen").catch(function () {}); }
   });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible"){ keepAwake(); if (ctx) ctx.resume(); }
+  $("soundBtn").addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem("kc-sound", soundOn ? "on" : "off"); } catch (e) {}
+    unlockAudio(); setSoundIcon(); render(false);
   });
-  $("soundBtn").addEventListener("click", () => {
-    soundOn = !soundOn; localStorage.setItem("kc-sound", soundOn ? "on" : "off");
-    updateSoundBtn(); if (ctx) ctx.resume(); last.status = null; render(false);
+  // iOS suspends audio when the iPad locks or the tab is hidden: wake it on return / on any tap
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && ctx && ctx.resume) { try { ctx.resume(); } catch (e) {} }
   });
-  $("fsBtn").addEventListener("click", () => {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=>{});
-    else document.exitFullscreen?.();
+  document.addEventListener("touchend", function () {
+    if (ctx && ctx.state !== "running" && ctx.resume) { try { ctx.resume(); } catch (e) {} }
   });
 
-  updateSoundBtn();
+  // Full-screen button only where the browser supports it (the iPad route is "Add to Home Screen")
+  var de = document.documentElement;
+  var reqFs = de.requestFullscreen || de.webkitRequestFullscreen;
+  var standalone = window.navigator.standalone === true;
+  if (reqFs && !standalone) {
+    $("fsBtn").className = "";
+    $("fsBtn").addEventListener("click", function () {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        try { var p = reqFs.call(de); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      }
+    });
+  }
+
+  setSoundIcon();
   render(false);
   loop();
 })();
