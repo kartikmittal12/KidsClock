@@ -15,3 +15,9 @@ Separate page from the Jungle Time clock. Live URL once GitHub Pages is on:
 - Soft tick-tock each second; silent and dimmed (night look) from 9 PM to 6 AM.
 - 7 themes, one per weekday, switching at midnight IST.
 - Preview: `?theme=0`…`?theme=6` (Sun…Sat), `?night=1` / `?night=0`.
+
+## Battery and brightness
+- **Battery:** Safari never lets websites read the battery. In home-screen mode iOS shows its own status bar at the top
+  (the page adds a soft shade so it stays readable). Turn on Settings → Battery → **Battery Percentage** to see the %.
+- **☀️ Dimmer:** darkens the clock on screen (0–85%), with separate saved levels for day and night (night starts at 40%).
+  A website cannot change the iPad's real backlight; for that use Control Center or auto-brightness.
