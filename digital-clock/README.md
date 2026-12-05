@@ -5,7 +5,7 @@ Separate page from the Jungle Time clock. Live URL once GitHub Pages is on:
 
 ## iPad mini 2 setup (iOS 12, landscape)
 1. Open the URL in Safari → Share → **Add to Home Screen**. Launch it from that icon (full screen, no Safari bars).
-2. Settings → Display & Brightness → **Auto-Lock → Never** (iOS 12 Safari cannot keep the screen awake by itself).
+2. Keep-awake is built in: after **Start the clock** is tapped, a tiny invisible silent video loops so iOS does not auto-lock (newer devices also use the Wake Lock API). If the iPad still dims, set Settings → Display & Brightness → **Auto-Lock → Never** as a guaranteed backup.
 3. Tap **Start the clock** once (iPad allows sound only after a tap).
 4. Optional: Settings → General → Accessibility → **Guided Access** to lock the iPad to the clock.
 5. If there is no tick sound, check the side mute switch / volume.
