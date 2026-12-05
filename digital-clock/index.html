@@ -150,6 +150,12 @@ body{
   <button id="soundBtn" aria-label="Sound on or off">🔊</button><button id="fsBtn" aria-label="Full screen" class="hidden">⛶</button>
 </div>
 
+<!-- Keep-awake helper: a tiny silent black video, looping. iOS will not dim or lock the screen while a video plays. -->
+<video id="keepAwake" muted playsinline webkit-playsinline loop preload="auto"
+  style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:0">
+  <source src="keepawake.mp4" type="video/mp4">
+</video>
+
 <div class="start" id="start"><button id="startBtn">▶&nbsp; Start the clock</button></div>
 
 <script>
@@ -344,10 +350,26 @@ body{
   // ---------- Controls ----------
   function setSoundIcon() { $("soundBtn").textContent = soundOn ? "🔊" : "🔇"; }
 
+  // ---------- Keep the screen awake ----------
+  // Newer devices: the Wake Lock API. iOS 12 (iPad mini 2) has no such API, so we also play a tiny,
+  // silent, invisible looping video: iOS does not auto-lock while a video is playing.
+  var wakeLock = null, wantAwake = false, vid = $("keepAwake");
+  vid.muted = true;
+  function keepAwake() {
+    wantAwake = true;
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; }).catch(function () {});
+    }
+    try { var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  // if anything pauses the video (a call, Siri, the iPad waking up), start it again
+  vid.addEventListener("pause", function () { if (wantAwake && !document.hidden) setTimeout(keepAwake, 500); });
+  setInterval(function () { if (wantAwake && !document.hidden && vid.paused) keepAwake(); }, 15000);
+
   $("startBtn").addEventListener("click", function () {
     unlockAudio();
+    keepAwake();   // must start inside the tap for iOS to allow it
     $("start").className = "start hidden";
-    if (navigator.wakeLock && navigator.wakeLock.request) { navigator.wakeLock.request("screen").catch(function () {}); }
   });
   $("soundBtn").addEventListener("click", function () {
     soundOn = !soundOn;
@@ -357,6 +379,7 @@ body{
   // iOS suspends audio when the iPad locks or the tab is hidden: wake it on return / on any tap
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && ctx && ctx.resume) { try { ctx.resume(); } catch (e) {} }
+    if (!document.hidden && wantAwake) keepAwake();   // the wake lock is released when hidden
   });
   document.addEventListener("touchend", function () {
     if (ctx && ctx.state !== "running" && ctx.resume) { try { ctx.resume(); } catch (e) {} }
