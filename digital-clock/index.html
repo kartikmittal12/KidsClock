@@ -68,6 +68,28 @@ body{
 .date{font-size:3.6rem; font-weight:400; margin-top:2.8rem; opacity:.95}
 .note{font-size:1.7rem; margin-top:1.2rem; opacity:.6; min-height:1em}
 
+/* Screen dimmer: a black layer over the clock. Taps pass through it. */
+.dimmer{position:fixed; top:0; right:0; bottom:0; left:0; background:#000; opacity:0; z-index:4; pointer-events:none;
+  -webkit-transition:opacity .4s; transition:opacity .4s}
+.dim-panel{
+  position:fixed; right:14px; bottom:68px; z-index:6; width:300px; padding:14px 18px 16px; border-radius:18px;
+  background:rgba(20,20,20,.82); color:#fff; font-size:16px;
+}
+.dim-panel .row{display:-webkit-box; display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center}
+.dim-panel .lbl{-webkit-box-flex:1; -webkit-flex:1; flex:1; opacity:.85}
+.dim-panel .val{opacity:.7; font-size:14px}
+.dim-panel .hint{font-size:12px; opacity:.55; margin-top:8px; line-height:1.35}
+.dim-panel input[type=range]{width:100%; margin:12px 0 0; -webkit-appearance:none; background:transparent; height:34px}
+.dim-panel input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:3px; background:rgba(255,255,255,.3)}
+.dim-panel input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:30px; height:30px; margin-top:-12px; border-radius:50%; background:#fff; border:0}
+/* Home-screen mode: iOS draws its status bar (with the battery) over the page; a soft shade keeps it readable */
+.standalone .statusShade{display:block}
+.statusShade{display:none; position:fixed; top:0; left:0; right:0; height:26px; z-index:3; pointer-events:none;
+  background:-webkit-linear-gradient(top, rgba(0,0,0,.28), rgba(0,0,0,0)); background:linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,0))}
+/* Battery badge: only on browsers that report battery (not Safari/iPad) */
+.battery{position:fixed; top:14px; right:18px; z-index:3; font-size:18px; opacity:.6; color:var(--text)}
+.night .battery{opacity:.3}
+
 /* Tiny, faint controls in the corner */
 .controls{position:fixed; right:14px; bottom:12px; z-index:5}
 .controls button{
@@ -124,6 +146,7 @@ body{
 .night .theme,.night .date{opacity:.45}
 .night .note{opacity:.35}
 .night .controls button{opacity:.25}
+.night .dim-panel{opacity:.85}
 .night.t-mouse .card-wrap:before,.night.t-mouse .card-wrap:after{display:none}
 </style>
 </head>
@@ -146,8 +169,18 @@ body{
   <div class="note" id="note">&nbsp;</div>
 </div>
 
+<div class="statusShade"></div>
+<div class="battery hidden" id="battery"></div>
+<div class="dimmer" id="dimmer"></div>
+
+<div class="dim-panel hidden" id="dimPanel">
+  <div class="row"><span class="lbl" id="dimLabel">Dim the clock (day)</span><span class="val" id="dimVal">0%</span></div>
+  <input type="range" id="dimSlider" min="0" max="85" step="5" value="0" aria-label="Dim the clock">
+  <div class="hint">Day and night levels are saved separately. For the real iPad backlight, use Control Center.</div>
+</div>
+
 <div class="controls">
-  <button id="soundBtn" aria-label="Sound on or off">🔊</button><button id="fsBtn" aria-label="Full screen" class="hidden">⛶</button>
+  <button id="dimBtn" aria-label="Dim the screen">☀️</button><button id="soundBtn" aria-label="Sound on or off">🔊</button><button id="fsBtn" aria-label="Full screen" class="hidden">⛶</button>
 </div>
 
 <!-- Keep-awake helper: a tiny silent black video, looping. iOS will not dim or lock the screen while a video plays. -->
@@ -217,6 +250,7 @@ body{
     root.setProperty("--text", night ? t.night : t.text);
     root.setProperty("--night", t.night);
     document.body.className = "t-" + t.id + (night ? " night" : "");
+    applyDim(night);
     $("emoji").textContent = night ? "🌙" : t.emoji;
     $("themeName").textContent = t.name;
     var meta = document.querySelector('meta[name="theme-color"]');
@@ -398,6 +432,54 @@ body{
         try { var p = reqFs.call(de); if (p && p.catch) p.catch(function () {}); } catch (e) {}
       }
     });
+  }
+
+  // ---------- Dimmer (software): separate saved levels for day and night ----------
+  function dimKey(night) { return night ? "kc-dim-night" : "kc-dim-day"; }
+  function getDim(night) {
+    var v = null; try { v = localStorage.getItem(dimKey(night)); } catch (e) {}
+    return v === null ? (night ? 40 : 0) : Math.max(0, Math.min(85, +v || 0));
+  }
+  function applyDim(night) {
+    var v = getDim(night);
+    $("dimmer").style.opacity = v / 100;
+    $("dimSlider").value = v;
+    $("dimVal").textContent = v + "%";
+    $("dimLabel").textContent = night ? "Dim the clock (night)" : "Dim the clock (day)";
+  }
+  var dimHideTimer = null;
+  function scheduleDimHide() {
+    clearTimeout(dimHideTimer);
+    dimHideTimer = setTimeout(function () { $("dimPanel").className = "dim-panel hidden"; }, 8000);
+  }
+  function onDimInput() {
+    var night = !!shown.night, v = +$("dimSlider").value;
+    try { localStorage.setItem(dimKey(night), v); } catch (e) {}
+    $("dimmer").style.opacity = v / 100;
+    $("dimVal").textContent = v + "%";
+    scheduleDimHide();
+  }
+  $("dimSlider").addEventListener("input", onDimInput);
+  $("dimSlider").addEventListener("change", onDimInput);
+  $("dimBtn").addEventListener("click", function () {
+    var open = $("dimPanel").className.indexOf("hidden") === -1;
+    $("dimPanel").className = open ? "dim-panel hidden" : "dim-panel";
+    if (!open) { applyDim(!!shown.night); scheduleDimHide(); }
+  });
+
+  // ---------- Battery ----------
+  // iPad/Safari never lets websites read the battery. In home-screen mode iOS shows its own
+  // status bar (with battery %) at the top, so we only add a soft shade to keep it readable.
+  if (window.navigator.standalone === true) document.documentElement.className += " standalone";
+  // Browsers that do report battery (e.g. Chrome on Android) get a small badge.
+  if (navigator.getBattery) {
+    navigator.getBattery().then(function (b) {
+      function show() {
+        $("battery").textContent = (b.charging ? "⚡ " : "🔋 ") + Math.round(b.level * 100) + "%";
+        $("battery").className = "battery";
+      }
+      show(); b.addEventListener("levelchange", show); b.addEventListener("chargingchange", show);
+    }).catch(function () {});
   }
 
   setSoundIcon();
