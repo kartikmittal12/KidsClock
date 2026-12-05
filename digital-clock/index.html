@@ -217,11 +217,66 @@ body{
     if (meta) meta.setAttribute("content", night ? t.nightBg : t.bg);
   }
 
-  // ---------- Soft tick-tock, generated in the browser (no sound files) ----------
-  var ctx = null;
+  // ---------- Mechanical clock tick-tock, synthesised in the browser (no sound files) ----------
+  // Modelled like a real escapement: a sharp metal "click" (pallet hitting the tooth) followed a few
+  // milliseconds later by a softer "lock" click, each ringing a few short metal/wood resonances,
+  // plus faint reflections from the clock case. Tick and tock use slightly different resonances,
+  // as on a real clock. Rendered once into buffers, then simply replayed every second.
+  function synthTick(sr, isTock) {
+    var dur = 0.16, n = Math.floor(sr * dur), dry = new Float32Array(n), out = new Float32Array(n);
+    var seed = isTock ? 7919 : 104729;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647 * 2 - 1; }
+    // [frequency Hz, decay seconds, amplitude]
+    var modes = isTock
+      ? [[2050, .012, 1], [3150, .008, .55], [4980, .004, .30], [1080, .022, .40], [7300, .0022, .12], [300, .012, .14]]
+      : [[2450, .010, 1], [3720, .007, .55], [5900, .0035, .30], [1320, .018, .35], [8200, .0020, .15], [260, .012, .12]];
+    var hits = isTock ? [[0, 1], [0.0055, 0.5]] : [[0, 1], [0.0045, 0.55]];  // [start s, strength]
+    var TWO_PI = 2 * Math.PI, h, i, k, prevN = 0, lp = 0;
+    for (h = 0; h < hits.length; h++) {
+      var t0 = hits[h][0], amp = hits[h][1], i0 = Math.floor(t0 * sr);
+      var phase = [];
+      for (k = 0; k < modes.length; k++) phase.push(Math.abs(rnd()) * TWO_PI);
+      for (i = i0; i < n; i++) {
+        var dt = (i - i0) / sr, v = 0;
+        // contact noise: very short, high-passed (first difference) then softened (one-pole low-pass)
+        if (dt < 0.004) {
+          var nz = rnd(), hp = nz - prevN; prevN = nz;
+          lp += 0.55 * (hp - lp);
+          v += 0.9 * lp * Math.exp(-dt / 0.0006);
+        }
+        for (k = 0; k < modes.length; k++) {
+          var m = modes[k];
+          v += m[2] * Math.exp(-dt / m[1]) * Math.sin(TWO_PI * m[0] * dt + phase[k]) * 0.35;
+        }
+        var attack = dt < 0.0003 ? dt / 0.0003 : 1;   // no hard edge = no digital pop
+        dry[i] += amp * v * attack;
+      }
+    }
+    // faint case reflections (a small wooden box)
+    var d1 = Math.floor(0.007 * sr), d2 = Math.floor(0.013 * sr), d3 = Math.floor(0.021 * sr), peak = 0;
+    for (i = 0; i < n; i++) {
+      var y = dry[i];
+      if (i >= d1) y += 0.22 * dry[i - d1];
+      if (i >= d2) y += 0.12 * dry[i - d2];
+      if (i >= d3) y -= 0.06 * dry[i - d3];
+      var tail = n - i, fade = tail < sr * 0.01 ? tail / (sr * 0.01) : 1;
+      out[i] = y * fade;
+      if (Math.abs(out[i]) > peak) peak = Math.abs(out[i]);
+    }
+    for (i = 0; i < n; i++) out[i] = out[i] / peak * 0.9;   // normalise
+    return out;
+  }
+
+  var ctx = null, tickBuf = null, tockBuf = null;
+  var VOLUME = 0.32;   // slight and soft; raise for a louder tick
   var soundOn = true;
   try { soundOn = localStorage.getItem("kc-sound") !== "off"; } catch (e) {}
 
+  function makeBuffer(data) {
+    var b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    if (b.copyToChannel) b.copyToChannel(data, 0); else b.getChannelData(0).set(data);
+    return b;
+  }
   function unlockAudio() {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -232,22 +287,22 @@ body{
       src.buffer = buf; src.connect(ctx.destination); src.start(0);
     } catch (e) {}
     if (ctx.resume) { try { ctx.resume(); } catch (e) {} }
+    if (!tickBuf) {
+      try { tickBuf = makeBuffer(synthTick(ctx.sampleRate, false)); tockBuf = makeBuffer(synthTick(ctx.sampleRate, true)); }
+      catch (e) { tickBuf = tockBuf = null; }
+    }
   }
   function playTick(isTick) {
-    if (!ctx) return;
+    if (!ctx || !tickBuf) return;
     if (ctx.state !== "running" && ctx.resume) { try { ctx.resume(); } catch (e) {} }
-    var t0 = ctx.currentTime + 0.005;
-    var osc = ctx.createOscillator(), filt = ctx.createBiquadFilter(), gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(isTick ? 1500 : 1000, t0);
-    osc.frequency.exponentialRampToValueAtTime(isTick ? 900 : 600, t0 + 0.05);
-    filt.type = "bandpass"; filt.frequency.value = isTick ? 1400 : 950; filt.Q.value = 3;
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.004);   // slight, soft
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+    var src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = isTick ? tickBuf : tockBuf;
+    // tiny natural variation so it never sounds like a loop
+    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.016;
+    gain.gain.value = VOLUME * (0.92 + Math.random() * 0.16);
     // connect one at a time: old Safari's connect() does not return the node
-    osc.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
-    osc.start(t0); osc.stop(t0 + 0.09);
+    src.connect(gain); gain.connect(ctx.destination);
+    src.start(ctx.currentTime + 0.005);
   }
 
   // ---------- Clock ----------
